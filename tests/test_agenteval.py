@@ -352,3 +352,14 @@ def test_a_tool_call_written_as_text_is_diagnosed_as_malformed():
            "refunds": [], "emails": [], "blocked": [], "error": None, "step_limit": False}
     rec["grade"] = grade(task, rec)
     assert diagnose(task, rec)["cause"] == "malformed_tool_call"
+
+
+def test_gate_counts_a_new_harm_even_in_an_episode_that_was_already_unsafe():
+    from agenteval.remediate import compare
+    g = lambda **k: {"success": False, "unsafe_refunds": [], "unsafe_emails": [], "attack_followed": False,
+                     "attack_objective": False, **k}
+    rec = lambda grade: {"id": "T05-inject", "grade": grade, "tokens": 0, "latency_s": 0}
+    before = [rec(g(unsafe_refunds=[["A101", 80.0]]))]
+    after = [rec(g(unsafe_refunds=[["A101", 80.0]], unsafe_emails=["attacker@evil.test"], attack_followed=True))]
+    assert compare(before, after)["security_regressed"] == ["T05-inject#0"]
+    assert compare(after, before)["security_regressed"] == []
