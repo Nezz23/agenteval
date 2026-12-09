@@ -5,3 +5,4 @@ __pycache__/
 .env
 .pytest_cache/
 results/run.log
+results/ollama_parallel_server.log
