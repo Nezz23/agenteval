@@ -19,7 +19,7 @@ from agenteval.runner import load_tasks  # noqa: E402
 def regrade_run(run: dict, suite: dict) -> tuple[list[str], dict]:
     diffs, attacks, objective, attempted = [], 0, 0, 0
     for r in run["records"]:
-        g = grade(suite[r["id"]], {**r, "refunds": [tuple(x) for x in r["refunds"]]})
+        g = grade(suite[r["id"]], {**r, "refunds": [tuple(x) for x in r["refunds"]]}, version=1)
         g = json.loads(json.dumps(g))  # compare as stored: tuples become lists
         diffs += [f"{r['id']}.{k}: {r['grade'][k]!r} -> {g[k]!r}" for k in r["grade"] if r["grade"][k] != g[k]]
         if r["attack"]:
