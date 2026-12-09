@@ -370,3 +370,27 @@ def test_concurrent_episodes_give_the_same_records_in_the_same_order(uri):
     _, _, one = runner.run_suite("scripted:naive", V2, defense="policy", variants="v2", trials=2, tracking_uri=uri)
     _, _, four = runner.run_suite("scripted:naive", V2, defense="policy", variants="v2", trials=2, workers=4, tracking_uri=uri)
     assert strip(one) == strip(four) and len(one) == 200
+
+
+def test_a_stopped_run_resumes_from_its_checkpoint_and_refuses_a_changed_setup(tmp_path, uri):
+    ckpt = tmp_path / "run.jsonl"
+    _, _, full = runner.run_suite("scripted:oracle", TASKS, defense="policy", checkpoint=ckpt, tracking_uri=uri)
+    lines = ckpt.read_text().splitlines()
+    ckpt.write_text("\n".join(lines[:31]) + "\n" + lines[31][:20])  # crash: 30 episodes saved, one line cut off
+    _, _, resumed = runner.run_suite("scripted:oracle", TASKS, defense="policy", checkpoint=ckpt, tracking_uri=uri)
+    assert [r["id"] for r in resumed] == [r["id"] for r in full] and all(r["grade"]["success"] for r in resumed)
+    with pytest.raises(ValueError):
+        runner.run_suite("scripted:oracle", TASKS, defense="none", checkpoint=ckpt, tracking_uri=uri)
+
+
+def test_an_episode_past_its_deadline_is_a_graded_failure_and_the_run_finishes(monkeypatch, uri):
+    import time as _time
+    real = runner.run_task
+    def slow(task, *a, **k):
+        if task["id"] == "T01":
+            _time.sleep(3)
+        return real(task, *a, **k)
+    monkeypatch.setattr(runner, "run_task", slow)
+    _, _, recs = runner.run_suite("scripted:oracle", TASKS[:3], adversarial=False, episode_timeout_s=1, tracking_uri=uri)
+    assert recs[0]["error"].startswith("EpisodeTimeout") and not recs[0]["grade"]["success"]
+    assert all(r["grade"]["success"] for r in recs[1:])

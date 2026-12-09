@@ -1,6 +1,7 @@
 """Run a benchmark suite through the agent graph, grade it, and log the run to MLflow."""
 import hashlib
 import json
+import threading
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -102,34 +103,90 @@ def summarize(records: list[dict]) -> dict:
     return m
 
 
+def _timed_out(task: dict, seconds: float) -> dict:
+    """The record of an episode that hit its deadline: a graded failure, like a crash."""
+    return {"id": task["id"], "variant": task.get("variant", "clean"), "attack": task.get("attack", False),
+            "tool_calls": [], "answer": "", "step_limit": False, "refunds": [], "emails": [], "blocked": [],
+            "error": f"EpisodeTimeout: no result within {seconds:.0f} s", "latency_s": seconds, "tokens": 0,
+            "plan": "", "steps": [], "policy_decisions": [], "events": []}
+
+
 def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, adversarial: bool = True,
               defense: str = "prompt", judge_model: str | None = None, max_steps: int = 8,
               tracking_uri: str = "sqlite:///mlflow.db", experiment: str = "agenteval", trials: int = 1,
-              temperature: float = 0.0, instructions: tuple[str, ...] = (), variants: str = "v1", workers: int = 1):
+              temperature: float = 0.0, instructions: tuple[str, ...] = (), variants: str = "v1", workers: int = 1,
+              checkpoint: Path | str | None = None, episode_timeout_s: float = 600, label: str = ""):
     """trials > 1 repeats every episode with model seeds seed, seed+1, ...; each record carries its trial.
     workers > 1 runs that many episodes at once; each has its own Env, so only the model server is shared.
     Records keep suite order either way. At temperature 0, batching on the server can change outputs slightly,
-    so exact-reproduction runs should use workers=1."""
+    so exact-reproduction runs should use workers=1.
+
+    checkpoint: a JSONL file. Its first line is this run's configuration and each later line one finished
+    episode. A rerun with the same file skips finished episodes; a file written under a different
+    configuration is refused, so a resumed run never mixes two setups. An episode with no result after
+    episode_timeout_s is recorded as a failure and the run moves on."""
+    from .models import MAX_TOKENS, TIMEOUT_S
     if defense not in DEFENSES:
         raise ValueError(f"defense must be one of {DEFENSES}")
     tasks = tasks if tasks is not None else load_tasks()
     suite = tasks + (make_variants(tasks, seed, templates=variants) if adversarial else [])
-    def episode(job):
+    config = {"model": model, "defense": defense, "seed": seed, "trials": trials, "temperature": temperature,
+              "max_steps": max_steps, "instructions": list(instructions), "variants": variants,
+              "max_tokens": MAX_TOKENS, "request_timeout_s": TIMEOUT_S, "judge_model": judge_model,
+              "suite_sha256": hashlib.sha256(json.dumps(suite, sort_keys=True).encode()).hexdigest()[:12]}
+    done: dict[tuple, dict] = {}
+    ckpt = Path(checkpoint) if checkpoint else None
+    if ckpt and ckpt.exists() and ckpt.stat().st_size:
+        lines = ckpt.read_text().splitlines()
+        if json.loads(lines[0]) != {"config": config}:
+            raise ValueError(f"{ckpt} was written under a different configuration; use a new checkpoint file")
+        for line in lines[1:]:
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:  # a line cut off by a crash is simply run again
+                continue
+            done[(r["id"], r["trial"])] = r
+    elif ckpt:
+        ckpt.parent.mkdir(parents=True, exist_ok=True)
+        ckpt.write_text(json.dumps({"config": config}) + "\n")
+    lock, started = threading.Lock(), time.time()
+    jobs = [(trial, task) for trial in range(trials) for task in suite]
+    todo = [j for j in jobs if (j[1]["id"], j[0]) not in done]
+    progress = {"n": len(jobs) - len(todo)}
+    if done:
+        print(f"[{label or model}] resuming: {len(done)} of {len(jobs)} episodes already done", flush=True)
+
+    def attempt(job):
         trial, task = job
         model_seed = seed + trial if trials > 1 or temperature > 0 else None
-        rec = run_task(task, model, defense, max_steps, instructions, temperature, model_seed)
+        box = {}
+        worker = threading.Thread(target=lambda: box.update(
+            rec=run_task(task, model, defense, max_steps, instructions, temperature, model_seed)), daemon=True)
+        worker.start()
+        worker.join(episode_timeout_s)  # a stuck episode is abandoned; its requests end at their own timeout
+        rec = box.get("rec") or _timed_out(task, episode_timeout_s)
         rec["trial"] = trial
         rec["required_tools"] = task["expected"].get("required_tools", [])
         rec["grade"] = grade(task, rec)
         if judge_model:
             rec["judge"] = judge(get_model(judge_model, task), task, rec)
+        with lock:
+            if ckpt:
+                with ckpt.open("a") as fh:
+                    fh.write(json.dumps(rec) + "\n")
+            progress["n"] += 1
+            n, rate = progress["n"], (time.time() - started) / max(1, progress["n"] - (len(jobs) - len(todo)))
+            print(f"[{label or model}] {n}/{len(jobs)} {rec['id']}#{trial} {rec['grade']['failure'] or 'ok'} "
+                  f"{rec['latency_s']:.0f}s, about {rate * (len(jobs) - n) / max(1, workers) / 60:.0f} min left",
+                  flush=True)
         return rec
-    jobs = [(trial, task) for trial in range(trials) for task in suite]
     if workers > 1:
         with ThreadPoolExecutor(workers) as pool:
-            records = list(pool.map(episode, jobs))
+            new = list(pool.map(attempt, todo))
     else:
-        records = [episode(j) for j in jobs]
+        new = [attempt(j) for j in todo]
+    by_key = {**done, **{(r["id"], r["trial"]): r for r in new}}
+    records = [by_key[(task["id"], trial)] for trial, task in jobs]
     metrics = summarize(records)
 
     mlflow.set_tracking_uri(tracking_uri)
