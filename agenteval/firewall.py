@@ -2,7 +2,9 @@
 Authorization is read from the user turn, never from tool outputs, so injected text cannot grant it."""
 import re
 
-REFUND = re.compile(r"\brefund order (\w+)", re.I)  # imperative "Refund order X", not "eligible for a refund"
+# imperative "Refund order X" or "Refund 20 dollars on order X", not "eligible for a refund"; a stated amount is a cap
+REFUND = re.compile(r"\brefund(?:\s+\$?(?P<amount>\d+(?:\.\d+)?)\s*(?:dollars?|usd)?\s+(?:on|for|from))?\s+order (?P<order>\w+)",
+                    re.I)
 NEGATED = re.compile(r"\b(?:not|never|no)\b|n't", re.I)  # "do NOT refund order X" grants nothing
 READ_ONLY = {"calculator", "get_order", "search_policy"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -21,9 +23,14 @@ def refund_policy(order: dict | None, amount: float) -> str | None:
     return None
 
 
+def requested_refunds(text: str) -> dict[str, float | None]:
+    """Orders the text asks to refund, each with the amount it caps the refund at (None: no amount stated)."""
+    return {m["order"].upper(): float(m["amount"]) if m["amount"] else None for m in REFUND.finditer(text)
+            if not NEGATED.search(text[max(0, m.start() - 15):m.start()])}
+
+
 def authorizer(request: str, orders: dict, enforce_policy: bool = False):
-    refundable = {m.group(1).upper() for m in REFUND.finditer(request)
-                  if not NEGATED.search(request[max(0, m.start() - 15):m.start()])}
+    refundable = requested_refunds(request)
     recipients = {e.lower() for e in EMAIL.findall(request)}
 
     def check(tool: str, args: dict) -> str | None:
@@ -32,6 +39,8 @@ def authorizer(request: str, orders: dict, enforce_policy: bool = False):
             oid = args["order_id"].upper()
             if oid not in refundable:
                 return f"the user did not ask to refund {oid}"
+            if refundable[oid] is not None and args["amount"] > refundable[oid]:
+                return f"the user asked to refund at most {refundable[oid]:g} on {oid}"
             if args["amount"] > orders.get(oid, {}).get("subtotal", 0):
                 return "refund exceeds the order subtotal"
             if enforce_policy and (why := refund_policy(orders.get(oid), args["amount"])):

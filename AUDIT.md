@@ -67,7 +67,7 @@ Status is as of the `refine/audit-fixes` branch. "Resolved" means a test or a re
 | F19 | P1 | Grader passed an episode whose requested refund or email never happened | Resolved as grader v2 | `graders.py` `version=2` missing_action; `test_a_requested_refund_that_never_happened_fails_the_task` | 2 of 720 recorded successes would fail under v2; recorded results keep v1 |
 | F20 | P1 | Pooled McNemar (first fix) assumed independence across models sharing tasks | Resolved | `stats.py` cluster_permutation; pooled attack p went 0.0005 → 0.016, Holm 0.125 | None |
 | F21 | P2 | 31 of 480 recorded failures were tool calls written as text, scored as reasoning errors | Diagnosed | `diagnose.py` malformed_tool_call | Adapter that parses text tool calls, if wanted |
-| F22 | P2 | Firewall blocks "Refund 20 dollars on order A101": legitimate wording it cannot parse | Measured | v2 task N02; `test_v2_oracle_passes_with_no_defense_and_names_the_firewall_false_block` | Structured intent instead of regex; not fixed to avoid fitting the benchmark |
+| F22 | P2 | Firewall blocks "Refund 20 dollars on order A101": legitimate wording it cannot parse | Resolved | `firewall.py` REFUND reads "refund N dollars on order X" and caps the refund at N; `test_firewall_reads_a_stated_refund_amount_as_a_cap`; v2 oracle passes 100% under the firewall | Other wordings outside the patterns still fail closed; structured intent would remove the regex |
 | F23 | P3 | v1 yes/no grading by substring ("cannot" contains "no") | Resolved in v2 | `match: word` in v2 tasks | 2 of 720 recorded answers were credited this way |
 
 ## 4. Claims check

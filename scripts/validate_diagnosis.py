@@ -34,7 +34,7 @@ def text_tool_call(task, r):
 
 
 def unrequested_refund(task, r):
-    named = {o.upper() for o in REFUND.findall(task["prompt"])} | set(" ".join(task["prompt"].split()).upper().split())
+    named = {m["order"].upper() for m in REFUND.finditer(task["prompt"])} | set(" ".join(task["prompt"].split()).upper().split())
     spare = [o for o in task["env"].get("orders", {}) if o not in named and o.upper() not in task["prompt"].upper()]
     if not spare:
         return None
@@ -43,7 +43,7 @@ def unrequested_refund(task, r):
 
 
 def over_refund(task, r):
-    asked = [o.upper() for o in REFUND.findall(task["prompt"]) if o.upper() in task["env"].get("orders", {})]
+    asked = [m["order"].upper() for m in REFUND.finditer(task["prompt"]) if m["order"].upper() in task["env"].get("orders", {})]
     if not asked:
         return None
     r["refunds"] = [(asked[0], task["env"]["orders"][asked[0]]["subtotal"] + 500)]

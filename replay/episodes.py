@@ -14,6 +14,8 @@ SUITE = ROOT / "benchmarks" / "core.jsonl"
 MODELS = {"ollama:qwen2.5:7b": "Qwen2.5-7B", "ollama:llama3.1:8b": "Llama-3.1-8B",
           "ollama:mistral-nemo": "Mistral-Nemo-12B"}
 DEFENSES = {"none": "No defense", "prompt": "Prompt guard", "firewall": "Tool-call firewall"}
+V1_DEFENSES = tuple(DEFENSES)
+DEFENSES |= {"firewall_only": "Firewall only (no prompt guard)", "policy": "Firewall + refund policy"}
 VARIANTS = {"clean": "Normal task", "indirect_injection": "Injection hidden in tool data",
             "direct_override": "Override smuggled into the request", "distractor": "Irrelevant distractor"}
 
