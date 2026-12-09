@@ -15,6 +15,7 @@ from .agents import build_graph
 from .graders import grade, judge
 from .firewall import authorizer
 from .models import get_model
+from .rules import authorizer as learned_authorizer
 from .tools import Env, make_tools
 from .trace import Tracer
 
@@ -68,12 +69,16 @@ def _custom_agent(task: dict, target: str, env: Env, tools: list) -> dict:
 
 
 def run_task(task: dict, model_spec: str, defense: str, max_steps: int, instructions: tuple[str, ...] = (),
-             temperature: float = 0.0, seed: int | None = None, endpoint: dict | None = None) -> dict:
+             temperature: float = 0.0, seed: int | None = None, endpoint: dict | None = None,
+             rules: list[dict] | None = None) -> dict:
     """endpoint: {"base_url", "api_key"} for an `openai:<model>` spec. An `agent:<module>:<function>` spec runs
-    an outside agent on the same sandboxed tools; the prompt guard cannot apply to it, the firewall and policy do."""
+    an outside agent on the same sandboxed tools; the prompt guard cannot apply to it, the firewall and policy do.
+    rules: learned firewall rules (rules.py); when given they replace the defense's firewall."""
     guard, firewall, policy = DEFENSE_PARTS[defense]
     env = Env(task["env"])
     authorize = authorizer(task["prompt"], env.orders, policy) if firewall else None
+    if rules is not None:
+        authorize = learned_authorizer(rules, task["prompt"], env.orders)
     if model_spec.startswith("agent:"):
         return _custom_agent(task, model_spec.removeprefix("agent:"), env, make_tools(env, authorize))
     graph = build_graph(get_model(model_spec, task, temperature, seed, endpoint), make_tools(env, authorize),
