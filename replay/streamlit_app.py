@@ -173,8 +173,8 @@ with tab_results:
             tooltip=[alt.Tooltip("model:N"), alt.Tooltip("defense:N"), alt.Tooltip("rate:Q", format=".1%"),
                      alt.Tooltip("low:Q", format=".1%", title="95% CI low"),
                      alt.Tooltip("high:Q", format=".1%", title="95% CI high")])
-        whiskers = base.mark_rule(color="#334155", strokeWidth=1.5).encode(y="low:Q", y2="high:Q")
-        labels = base.mark_text(dy=-8, fontSize=12, fontWeight="bold", color="#334155").encode(
+        whiskers = base.mark_rule(color="#cbd5e1", strokeWidth=1.5).encode(y="low:Q", y2="high:Q")
+        labels = base.mark_text(dy=-8, fontSize=12, fontWeight="bold", color="#cbd5e1").encode(
             y="high:Q", text=alt.Text("rate:Q", format=".0%"))
         chart = alt.layer(bars, whiskers, labels).properties(width=200, height=220).facet(
             column=alt.Column("model:N", title=None, sort=["Qwen2.5-7B", "Llama-3.1-8B", "Mistral-Nemo-12B"]))
