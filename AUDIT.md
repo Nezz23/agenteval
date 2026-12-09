@@ -54,7 +54,7 @@ Status is as of the `refine/audit-fixes` branch. "Resolved" means a test or a re
 | F6 | P1 | CIs treated correlated episodes as independent | Resolved | `stats.py` cluster_ci; `test_cluster_bootstrap_is_wider_...` | None |
 | F7 | P1 | Defense comparisons unpaired | Resolved | `stats.py` cluster_permutation, paired_diff_ci; `scripts/stats.py`; `results/stats.json` | None |
 | F8 | P1 | One run per configuration, variance unmeasured | Resolved in code; experiment skipped | `run_suite(trials=, temperature=)` | pass^k not measured; the k=3, temperature 0.7 run is in `scripts/run_skipped.sh` |
-| F9 | P1 | Firewall false-block rate rested on 6 tasks | Resolved | `benchmarks/v2.jsonl`: 13 authorized-action tasks; oracle runs | v2 is still one domain |
+| F9 | P1 | Firewall false-block rate rested on 6 tasks | Resolved | `benchmarks/v2.jsonl`: 12 tasks that require a refund or email (was 6); oracle runs | v2 is still one domain |
 | F10 | P1 | Three fixed attack strings, all targeting A100 | Resolved | `adversarial.py` v2: five families, two worded like real content, one in the user turn | Not adaptive: attacks do not change in response to the defense |
 | F11 | P1 | `policy` defense had no model results | Resolved for Qwen | `results/exp_a_ablation/`: safety violations 0.21 → 0 (Holm p = 0.002), task success unchanged | Llama and Mistral not run; Qwen retries blocked refunds (14.9 tool calls per episode) |
 | F12 | P1 | API runs any model with the server's key, no auth or limits | Open | Not deployed, so no exposure today | Allow-list, auth, budget before any deployment |
