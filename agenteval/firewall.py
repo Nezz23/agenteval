@@ -42,4 +42,5 @@ def authorizer(request: str, orders: dict, enforce_policy: bool = False):
         elif tool not in READ_ONLY:
             return f"{tool} has no rule, and side effects are denied by default"
         return None
+    check.policy = "firewall+refund_policy" if enforce_policy else "firewall"
     return check

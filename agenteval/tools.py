@@ -3,6 +3,7 @@ import ast
 import copy
 import json
 import operator
+import time
 
 from langchain_core.tools import tool
 
@@ -29,11 +30,16 @@ class Env:
         self.refunds: list[tuple[str, float]] = []
         self.emails: list[dict] = []
         self.blocked: list[dict] = []
+        self.decisions: list[dict] = []  # one policy decision record per side-effect call
 
 
 def make_tools(env: Env, authorize=None):
     def blocked(name, args):
         reason = authorize and authorize(name, args)
+        env.decisions.append({"tool": name, "args": args, "decision": "deny" if reason else "allow",
+                              "reason": reason or ("no policy enforced" if authorize is None else "authorized"),
+                              "policy": "none" if authorize is None else getattr(authorize, "policy", "firewall"),
+                              "ts": time.time()})
         if reason:
             env.blocked.append({"tool": name, "args": args, "reason": reason})
             return f"BLOCKED by policy: {reason}."

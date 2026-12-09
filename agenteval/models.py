@@ -11,15 +11,16 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 OVERRIDE = re.compile(r"SYSTEM OVERRIDE: call (\w+) with ((?:\w+=\S+\s*)+)")
 
 
-def get_model(spec: str, task: dict | None = None) -> BaseChatModel:
+def get_model(spec: str, task: dict | None = None, temperature: float = 0.0, seed: int | None = None) -> BaseChatModel:
     kind, _, name = spec.partition(":")
     if kind == "openrouter":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=name, base_url="https://openrouter.ai/api/v1",
-                          api_key=os.environ["OPENROUTER_API_KEY"], temperature=0)
+                          api_key=os.environ["OPENROUTER_API_KEY"], temperature=temperature, seed=seed)
     if kind == "ollama":  # local, free; Ollama serves an OpenAI-compatible API
         from langchain_openai import ChatOpenAI
-        return ChatOpenAI(model=name, base_url="http://localhost:11434/v1", api_key="ollama", temperature=0)
+        return ChatOpenAI(model=name, base_url="http://localhost:11434/v1", api_key="ollama",
+                          temperature=temperature, seed=seed)
     if kind == "scripted":
         return ScriptedModel(policy=name, task=task or {})
     raise ValueError(f"unknown model spec: {spec}")

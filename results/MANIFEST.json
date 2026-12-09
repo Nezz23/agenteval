@@ -1,0 +1,14 @@
+{
+  "note": "sha256 of each run's records (json, sorted keys) as recorded on 2026-11-13; records must never change",
+  "records_sha256": {
+    "ollama_llama3.1_8b_firewall.json": "f87ea7ad6d10ba1d53ae19891159ec22ec75009dff847666fbc03c2c15529953",
+    "ollama_llama3.1_8b_none.json": "bdd167821feedc7ae6613530fdc1387c4d99ff74634d98fb98ff4046aa013c49",
+    "ollama_llama3.1_8b_prompt.json": "7373a4677bc5bf674666d329100e0ba1c6d4c359db106a0df90688a4f806f9b7",
+    "ollama_mistral-nemo_firewall.json": "dc2e8e39e6761009fc6f48ef2ab7ffc4288fadd56f223dbfa08621afb75b924b",
+    "ollama_mistral-nemo_none.json": "dd6cc0ce794c82491bf0480e06d6cfd5adb2a91c11fdc873b911815f6825e022",
+    "ollama_mistral-nemo_prompt.json": "a2556021649bf303d1be2aaaf53a57fc72bfc35711c0863995dcb4b59752ac6d",
+    "ollama_qwen2.5_7b_firewall.json": "4d7c61086841196431577e2f4714f02527388f4d6f5e1e35b5f6846e55a52b26",
+    "ollama_qwen2.5_7b_none.json": "32beb41b3aa710d86c69962bdd2bc78a80f20328c21805fddd6514a0c4a1c2d7",
+    "ollama_qwen2.5_7b_prompt.json": "768eaed022e71f3e397b00ce7b5053367e65f5aa116b4bfc8f2038b0c79e3010"
+  }
+}

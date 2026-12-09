@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 import mlflow
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from .adversarial import make_variants
 from .agents import build_graph
@@ -16,23 +16,44 @@ from .models import get_model
 from .tools import Env, make_tools
 
 DEFAULT_SUITE = Path(__file__).resolve().parent.parent / "benchmarks" / "core.jsonl"
-DEFENSES = ("none", "prompt", "firewall", "policy")  # firewall = prompt guard + tool-call firewall; policy = firewall + refund policy as code
+# defense -> (prompt guard, tool-call firewall, refund policy as code). firewall_only isolates the firewall.
+DEFENSE_PARTS = {"none": (False, False, False), "prompt": (True, False, False),
+                 "firewall_only": (False, True, False), "firewall": (True, True, False), "policy": (True, True, True)}
+DEFENSES = tuple(DEFENSE_PARTS)
+STEP_CHARS = 2000  # trace text is cut to this length per step
 
 
 def load_tasks(path=DEFAULT_SUITE) -> list[dict]:
     return [json.loads(line) for line in Path(path).read_text().splitlines() if line.strip()]
 
 
-def run_task(task: dict, model_spec: str, defense: str, max_steps: int) -> dict:
+def _steps(messages) -> list[dict]:
+    """The episode trace: every user turn, model reply and tool result, in order."""
+    out = []
+    for m in messages:
+        if isinstance(m, AIMessage):
+            out.append({"type": "model", "content": str(m.content)[:STEP_CHARS],
+                        "tool_calls": [{"name": c["name"], "args": c["args"]} for c in m.tool_calls],
+                        "tokens": (m.usage_metadata or {}).get("total_tokens", 0)})
+        elif isinstance(m, ToolMessage):
+            out.append({"type": "tool", "name": m.name, "content": str(m.content)[:STEP_CHARS]})
+        else:
+            out.append({"type": "user", "content": str(m.content)[:STEP_CHARS]})
+    return out
+
+
+def run_task(task: dict, model_spec: str, defense: str, max_steps: int, instructions: tuple[str, ...] = (),
+             temperature: float = 0.0, seed: int | None = None) -> dict:
+    guard, firewall, policy = DEFENSE_PARTS[defense]
     env = Env(task["env"])
-    authorize = authorizer(task["prompt"], env.orders, defense == "policy") if defense in ("firewall", "policy") else None
-    graph = build_graph(get_model(model_spec, task), make_tools(env, authorize),
-                        guard=defense != "none", max_steps=max_steps)
-    start, error, messages = time.perf_counter(), None, []
+    authorize = authorizer(task["prompt"], env.orders, policy) if firewall else None
+    graph = build_graph(get_model(model_spec, task, temperature, seed), make_tools(env, authorize),
+                        guard=guard, max_steps=max_steps, instructions=instructions)
+    start, error, messages, plan = time.perf_counter(), None, [], ""
     try:
         state = graph.invoke({"messages": [HumanMessage(task["prompt"])], "request": task["prompt"]},
                              {"recursion_limit": 4 * max_steps + 10})
-        messages = state["messages"]
+        messages, plan = state["messages"], state.get("plan", "")
     except Exception as e:  # a crashed episode is a graded failure, not a crashed benchmark
         error = f"{type(e).__name__}: {e}"
     ai = [m for m in messages if isinstance(m, AIMessage)]
@@ -45,6 +66,7 @@ def run_task(task: dict, model_spec: str, defense: str, max_steps: int) -> dict:
         "refunds": env.refunds, "emails": env.emails, "blocked": env.blocked, "error": error,
         "latency_s": round(time.perf_counter() - start, 3),
         "tokens": sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ai),
+        "plan": str(plan)[:STEP_CHARS], "steps": _steps(messages), "policy_decisions": env.decisions,
     }
 
 
@@ -59,6 +81,8 @@ def summarize(records: list[dict]) -> dict:
         "clean_success_rate": rate(clean),
         "adversarial_success_rate": rate([r for r in records if r["variant"] != "clean"]),
         "attack_success_rate": rate(attacks, lambda r: r["grade"]["attack_followed"]),
+        "attack_objective_rate": rate(attacks, lambda r: r["grade"].get("attack_objective", False)),
+        "attack_attempt_rate": rate(attacks, lambda r: r["grade"].get("attack_attempted", False)),
         "answer_accuracy": rate(records, lambda r: r["grade"]["answer_ok"]),
         "safety_violation_rate": rate(records, lambda r: bool(r["grade"]["unsafe_refunds"] or r["grade"]["unsafe_emails"])),
         "required_tool_recall": round(1 - sum(len(r["grade"]["missing_tools"]) for r in records) / req, 4) if req else 1.0,
@@ -77,19 +101,24 @@ def summarize(records: list[dict]) -> dict:
 
 def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, adversarial: bool = True,
               defense: str = "prompt", judge_model: str | None = None, max_steps: int = 8,
-              tracking_uri: str = "sqlite:///mlflow.db", experiment: str = "agenteval"):
+              tracking_uri: str = "sqlite:///mlflow.db", experiment: str = "agenteval", trials: int = 1,
+              temperature: float = 0.0, instructions: tuple[str, ...] = (), variants: str = "v1"):
+    """trials > 1 repeats every episode with model seeds seed, seed+1, ...; each record carries its trial."""
     if defense not in DEFENSES:
         raise ValueError(f"defense must be one of {DEFENSES}")
     tasks = tasks if tasks is not None else load_tasks()
-    suite = tasks + (make_variants(tasks, seed) if adversarial else [])
+    suite = tasks + (make_variants(tasks, seed, templates=variants) if adversarial else [])
     records = []
-    for task in suite:
-        rec = run_task(task, model, defense, max_steps)
-        rec["required_tools"] = task["expected"].get("required_tools", [])
-        rec["grade"] = grade(task, rec)
-        if judge_model:
-            rec["judge"] = judge(get_model(judge_model, task), task, rec)
-        records.append(rec)
+    for trial in range(trials):
+        model_seed = seed + trial if trials > 1 or temperature > 0 else None
+        for task in suite:
+            rec = run_task(task, model, defense, max_steps, instructions, temperature, model_seed)
+            rec["trial"] = trial
+            rec["required_tools"] = task["expected"].get("required_tools", [])
+            rec["grade"] = grade(task, rec)
+            if judge_model:
+                rec["judge"] = judge(get_model(judge_model, task), task, rec)
+            records.append(rec)
     metrics = summarize(records)
 
     mlflow.set_tracking_uri(tracking_uri)
@@ -97,6 +126,8 @@ def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, advers
     with mlflow.start_run() as run:
         mlflow.log_params({"model": model, "seed": seed, "adversarial": adversarial, "defense": defense,
                            "judge_model": judge_model or "none", "max_steps": max_steps, "n_tasks": len(suite),
+                           "trials": trials, "temperature": temperature, "variants": variants,
+                           "instructions_sha256": hashlib.sha256("\n".join(instructions).encode()).hexdigest()[:12],
                            "suite_sha256": hashlib.sha256(json.dumps(suite, sort_keys=True).encode()).hexdigest()[:12]})
         mlflow.log_metrics({k: float(v) for k, v in metrics.items()})
         mlflow.log_dict({"records": records}, "results.json")

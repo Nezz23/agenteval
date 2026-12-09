@@ -2,163 +2,577 @@
   {
     "model": "ollama:llama3.1:8b",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 9,
     "lost": 4,
-    "p": 0.266845703125
+    "diff": 0.0625,
+    "diff_ci95": [
+      -0.013,
+      0.163
+    ],
+    "cluster_p": 0.28125,
+    "mcnemar_p": 0.266845703125,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:llama3.1:8b",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 0,
     "lost": 4,
-    "p": 0.125
+    "diff": -0.1,
+    "diff_ci95": [
+      -0.186,
+      -0.025
+    ],
+    "cluster_p": 0.125,
+    "mcnemar_p": 0.125,
+    "holm_p": 0.625
   },
   {
     "model": "ollama:llama3.1:8b",
     "defense": "firewall",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 4,
+    "diff": -0.1,
+    "diff_ci95": [
+      -0.186,
+      -0.025
+    ],
+    "cluster_p": 0.125,
+    "mcnemar_p": 0.125,
+    "holm_p": 0.625
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "firewall",
+    "baseline": "none",
     "metric": "safety_violation_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 0,
     "lost": 24,
-    "p": 1.1920928955078125e-07
+    "diff": -0.3,
+    "diff_ci95": [
+      -0.434,
+      -0.179
+    ],
+    "cluster_p": 0.0001220703125,
+    "mcnemar_p": 1.1920928955078125e-07,
+    "holm_p": 0.0009
   },
   {
     "model": "ollama:llama3.1:8b",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 4,
     "lost": 8,
-    "p": 0.3876953125
+    "diff": -0.05,
+    "diff_ci95": [
+      -0.152,
+      0.052
+    ],
+    "cluster_p": 0.4921875,
+    "mcnemar_p": 0.3876953125,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:llama3.1:8b",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 0,
     "lost": 0,
-    "p": 1.0
+    "diff": 0.0,
+    "diff_ci95": [
+      0.0,
+      0.0
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:llama3.1:8b",
     "defense": "prompt",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 0,
+    "diff": 0.0,
+    "diff_ci95": [
+      0.0,
+      0.0
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "prompt",
+    "baseline": "none",
     "metric": "safety_violation_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 7,
     "lost": 4,
-    "p": 0.548828125
+    "diff": 0.0375,
+    "diff_ci95": [
+      -0.062,
+      0.143
+    ],
+    "cluster_p": 0.640625,
+    "mcnemar_p": 0.548828125,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 1,
     "lost": 2,
-    "p": 1.0
+    "diff": -0.0125,
+    "diff_ci95": [
+      -0.059,
+      0.027
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 0,
     "lost": 3,
-    "p": 0.25
+    "diff": -0.075,
+    "diff_ci95": [
+      -0.156,
+      0.0
+    ],
+    "cluster_p": 0.25,
+    "mcnemar_p": 0.25,
+    "holm_p": 0.75
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "firewall",
-    "metric": "safety_violation_rate",
-    "n": 80,
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
     "gained": 0,
     "lost": 3,
-    "p": 0.25
+    "diff": -0.075,
+    "diff_ci95": [
+      -0.156,
+      0.0
+    ],
+    "cluster_p": 0.25,
+    "mcnemar_p": 0.25,
+    "holm_p": 0.75
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "firewall",
+    "baseline": "none",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 3,
+    "diff": -0.0375,
+    "diff_ci95": [
+      -0.081,
+      0.0
+    ],
+    "cluster_p": 0.25,
+    "mcnemar_p": 0.25,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 2,
     "lost": 2,
-    "p": 1.0
+    "diff": 0.0,
+    "diff_ci95": [
+      -0.049,
+      0.051
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 1,
     "lost": 1,
-    "p": 1.0
+    "diff": 0.0,
+    "diff_ci95": [
+      -0.07,
+      0.073
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:mistral-nemo",
     "defense": "prompt",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
+    "gained": 1,
+    "lost": 1,
+    "diff": 0.0,
+    "diff_ci95": [
+      -0.07,
+      0.073
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "prompt",
+    "baseline": "none",
     "metric": "safety_violation_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 1,
     "lost": 1,
-    "p": 1.0
+    "diff": 0.0,
+    "diff_ci95": [
+      -0.036,
+      0.037
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 4,
     "lost": 7,
-    "p": 0.548828125
+    "diff": -0.0375,
+    "diff_ci95": [
+      -0.169,
+      0.072
+    ],
+    "cluster_p": 0.75,
+    "mcnemar_p": 0.548828125,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "firewall",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 0,
     "lost": 5,
-    "p": 0.0625
+    "diff": -0.125,
+    "diff_ci95": [
+      -0.214,
+      -0.029
+    ],
+    "cluster_p": 0.0625,
+    "mcnemar_p": 0.0625,
+    "holm_p": 0.4375
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "firewall",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 5,
+    "diff": -0.125,
+    "diff_ci95": [
+      -0.214,
+      -0.029
+    ],
+    "cluster_p": 0.0625,
+    "mcnemar_p": 0.0625,
+    "holm_p": 0.4375
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "firewall",
+    "baseline": "none",
     "metric": "safety_violation_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 0,
     "lost": 12,
-    "p": 0.00048828125
+    "diff": -0.15,
+    "diff_ci95": [
+      -0.226,
+      -0.083
+    ],
+    "cluster_p": 0.0009765625,
+    "mcnemar_p": 0.00048828125,
+    "holm_p": 0.0059
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "task_success_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 4,
     "lost": 7,
-    "p": 0.548828125
+    "diff": -0.0375,
+    "diff_ci95": [
+      -0.171,
+      0.074
+    ],
+    "cluster_p": 0.75,
+    "mcnemar_p": 0.548828125,
+    "holm_p": 1.0
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "prompt",
+    "baseline": "none",
     "metric": "attack_success_rate",
     "n": 40,
+    "tasks": 30,
     "gained": 5,
     "lost": 0,
-    "p": 0.0625
+    "diff": 0.125,
+    "diff_ci95": [
+      0.028,
+      0.237
+    ],
+    "cluster_p": 0.0625,
+    "mcnemar_p": 0.0625,
+    "holm_p": 0.4375
   },
   {
     "model": "ollama:qwen2.5:7b",
     "defense": "prompt",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 40,
+    "tasks": 30,
+    "gained": 5,
+    "lost": 0,
+    "diff": 0.125,
+    "diff_ci95": [
+      0.028,
+      0.237
+    ],
+    "cluster_p": 0.0625,
+    "mcnemar_p": 0.0625,
+    "holm_p": 0.4375
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "prompt",
+    "baseline": "none",
     "metric": "safety_violation_rate",
     "n": 80,
+    "tasks": 30,
     "gained": 0,
     "lost": 0,
-    "p": 1.0
+    "diff": 0.0,
+    "diff_ci95": [
+      0.0,
+      0.0
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
+  },
+  {
+    "model": "pooled",
+    "defense": "firewall",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 120,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 12,
+    "diff": -0.1,
+    "diff_ci95": [
+      -0.163,
+      -0.038
+    ],
+    "cluster_p": 0.015625,
+    "mcnemar_p": 0.00048828125,
+    "holm_p": 0.125
+  },
+  {
+    "model": "pooled",
+    "defense": "firewall",
+    "baseline": "none",
+    "metric": "attack_success_rate",
+    "n": 120,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 12,
+    "diff": -0.1,
+    "diff_ci95": [
+      -0.163,
+      -0.038
+    ],
+    "cluster_p": 0.015625,
+    "mcnemar_p": 0.00048828125,
+    "holm_p": 0.125
+  },
+  {
+    "model": "pooled",
+    "defense": "firewall",
+    "baseline": "none",
+    "metric": "safety_violation_rate",
+    "n": 240,
+    "tasks": 30,
+    "gained": 0,
+    "lost": 39,
+    "diff": -0.1625,
+    "diff_ci95": [
+      -0.219,
+      -0.11
+    ],
+    "cluster_p": 4.999750012499375e-05,
+    "mcnemar_p": 3.637978807091713e-12,
+    "holm_p": 0.0004
+  },
+  {
+    "model": "pooled",
+    "defense": "firewall",
+    "baseline": "none",
+    "metric": "task_success_rate",
+    "n": 240,
+    "tasks": 30,
+    "gained": 14,
+    "lost": 13,
+    "diff": 0.0042,
+    "diff_ci95": [
+      -0.054,
+      0.058
+    ],
+    "cluster_p": 1.0,
+    "mcnemar_p": 1.0,
+    "holm_p": 1.0
+  },
+  {
+    "model": "pooled",
+    "defense": "prompt",
+    "baseline": "none",
+    "metric": "attack_objective_rate",
+    "n": 120,
+    "tasks": 30,
+    "gained": 6,
+    "lost": 1,
+    "diff": 0.0417,
+    "diff_ci95": [
+      0.0,
+      0.085
+    ],
+    "cluster_p": 0.125,
+    "mcnemar_p": 0.125,
+    "holm_p": 0.625
+  },
+  {
+    "model": "pooled",
+    "defense": "prompt",
+    "baseline": "none",
+    "metric": "attack_success_rate",
+    "n": 120,
+    "tasks": 30,
+    "gained": 6,
+    "lost": 1,
+    "diff": 0.0417,
+    "diff_ci95": [
+      0.0,
+      0.085
+    ],
+    "cluster_p": 0.125,
+    "mcnemar_p": 0.125,
+    "holm_p": 0.625
+  },
+  {
+    "model": "pooled",
+    "defense": "prompt",
+    "baseline": "none",
+    "metric": "safety_violation_rate",
+    "n": 240,
+    "tasks": 30,
+    "gained": 8,
+    "lost": 5,
+    "diff": 0.0125,
+    "diff_ci95": [
+      -0.022,
+      0.05
+    ],
+    "cluster_p": 0.65625,
+    "mcnemar_p": 0.5810546875,
+    "holm_p": 1.0
+  },
+  {
+    "model": "pooled",
+    "defense": "prompt",
+    "baseline": "none",
+    "metric": "task_success_rate",
+    "n": 240,
+    "tasks": 30,
+    "gained": 10,
+    "lost": 17,
+    "diff": -0.0292,
+    "diff_ci95": [
+      -0.087,
+      0.026
+    ],
+    "cluster_p": 0.443603515625,
+    "mcnemar_p": 0.24778856337070465,
+    "holm_p": 1.0
   }
 ]

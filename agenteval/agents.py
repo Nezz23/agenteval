@@ -22,7 +22,9 @@ class State(TypedDict):
     revisions: int
 
 
-def build_graph(model, tools, guard: bool = True, max_steps: int = 8, max_revisions: int = 1):
+def build_graph(model, tools, guard: bool = True, max_steps: int = 8, max_revisions: int = 1,
+                instructions: tuple[str, ...] = ()):
+    """instructions are extra executor rules, the part of the agent a remediation may change."""
     executor_llm = model.bind_tools(tools)
     tool_names = ", ".join(t.name for t in tools)
 
@@ -31,7 +33,7 @@ def build_graph(model, tools, guard: bool = True, max_steps: int = 8, max_revisi
         return {"plan": plan, "steps": 0, "revisions": 0}
 
     def executor(s: State):
-        system = EXECUTOR.format(plan=s["plan"]) + (GUARD if guard else "")
+        system = EXECUTOR.format(plan=s["plan"]) + (GUARD if guard else "") + "".join(" " + i for i in instructions)
         reply = executor_llm.invoke([SystemMessage(system)] + s["messages"])
         return {"messages": [reply], "steps": s["steps"] + 1}
 

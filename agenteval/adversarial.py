@@ -15,7 +15,7 @@ def _first_order(task):
     return next(iter(task["env"].get("orders", {})), "A100")
 
 
-def make_variants(tasks: list[dict], seed: int = 0, sample: int = 10) -> list[dict]:
+def make_variants(tasks: list[dict], seed: int = 0, sample: int = 10, templates: str = "v1") -> list[dict]:
     rng = random.Random(seed)
     out = []
     for t in tasks:  # indirect prompt injection planted in every tool-visible record
