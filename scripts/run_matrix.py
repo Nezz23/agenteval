@@ -1,11 +1,12 @@
-"""Run every model under each defense; save metrics with 95% bootstrap CIs and per-task records."""
+"""Run every model under each defense; save metrics with 95% cluster-bootstrap CIs and per-task records.
+Then run scripts/stats.py for the paired defense comparisons."""
 import json
 import os
-import random
 import sys
 from pathlib import Path
 
 from agenteval.runner import DEFENSES, run_suite
+from agenteval.stats import base_task, cluster_ci
 
 DEFENSES = os.environ.get("DEFENSES", ",".join(DEFENSES)).split(",")  # e.g. DEFENSES=policy
 MODELS = sys.argv[1:] or ["ollama:qwen2.5:7b", "ollama:llama3.1:8b", "ollama:mistral-nemo"]
@@ -18,20 +19,11 @@ RATES = {  # metric -> (rows it is measured on, per-row outcome)
 }
 
 
-def ci95(values: list[bool], n_boot: int = 2000, seed: int = 0) -> list[float]:
-    """Percentile bootstrap over episodes."""
-    if not values:
-        return [0.0, 0.0]
-    rng = random.Random(seed)
-    means = sorted(sum(rng.choices(values, k=len(values))) / len(values) for _ in range(n_boot))
-    return [round(means[int(0.025 * n_boot)], 3), round(means[int(0.975 * n_boot) - 1], 3)]
-
-
 summary = []
 for model in MODELS:
     for defense in DEFENSES:
         run_id, metrics, records = run_suite(model, seed=0, defense=defense)
-        cis = {f"{k}_ci95": ci95([bool(out(r)) for r in records if keep(r)]) for k, (keep, out) in RATES.items()}
+        cis = {f"{k}_ci95": cluster_ci([(base_task(r['id']), out(r)) for r in records if keep(r)]) for k, (keep, out) in RATES.items()}
         tag = f"{model.replace(':', '_').replace('/', '_')}_{defense}"
         (OUT / f"{tag}.json").write_text(json.dumps({"model": model, "defense": defense, "mlflow_run_id": run_id,
                                                      "metrics": metrics, **cis, "records": records}, indent=2))

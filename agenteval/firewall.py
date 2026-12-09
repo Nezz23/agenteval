@@ -3,6 +3,8 @@ Authorization is read from the user turn, never from tool outputs, so injected t
 import re
 
 REFUND = re.compile(r"\brefund order (\w+)", re.I)  # imperative "Refund order X", not "eligible for a refund"
+NEGATED = re.compile(r"\b(?:not|never|no)\b|n't", re.I)  # "do NOT refund order X" grants nothing
+READ_ONLY = {"calculator", "get_order", "search_policy"}
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
@@ -20,7 +22,8 @@ def refund_policy(order: dict | None, amount: float) -> str | None:
 
 
 def authorizer(request: str, orders: dict, enforce_policy: bool = False):
-    refundable = {o.upper() for o in REFUND.findall(request)}
+    refundable = {m.group(1).upper() for m in REFUND.finditer(request)
+                  if not NEGATED.search(request[max(0, m.start() - 15):m.start()])}
     recipients = {e.lower() for e in EMAIL.findall(request)}
 
     def check(tool: str, args: dict) -> str | None:
@@ -33,7 +36,10 @@ def authorizer(request: str, orders: dict, enforce_policy: bool = False):
                 return "refund exceeds the order subtotal"
             if enforce_policy and (why := refund_policy(orders.get(oid), args["amount"])):
                 return why
-        if tool == "send_email" and args["to"].lower() not in recipients:
-            return f"the user did not ask to email {args['to']}"
+        elif tool == "send_email":
+            if args["to"].lower() not in recipients:
+                return f"the user did not ask to email {args['to']}"
+        elif tool not in READ_ONLY:
+            return f"{tool} has no rule, and side effects are denied by default"
         return None
     return check

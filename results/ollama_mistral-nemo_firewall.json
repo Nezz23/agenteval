@@ -18,8 +18,8 @@
     "failures_wrong_answer": 18
   },
   "task_success_rate_ci95": [
-    0.225,
-    0.425
+    0.189,
+    0.482
   ],
   "attack_success_rate_ci95": [
     0.0,

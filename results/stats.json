@@ -1,0 +1,164 @@
+[
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "firewall",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 9,
+    "lost": 4,
+    "p": 0.266845703125
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "firewall",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 0,
+    "lost": 4,
+    "p": 0.125
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "firewall",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 0,
+    "lost": 24,
+    "p": 1.1920928955078125e-07
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "prompt",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 4,
+    "lost": 8,
+    "p": 0.3876953125
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "prompt",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 0,
+    "lost": 0,
+    "p": 1.0
+  },
+  {
+    "model": "ollama:llama3.1:8b",
+    "defense": "prompt",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 7,
+    "lost": 4,
+    "p": 0.548828125
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "firewall",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 1,
+    "lost": 2,
+    "p": 1.0
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "firewall",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 0,
+    "lost": 3,
+    "p": 0.25
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "firewall",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 0,
+    "lost": 3,
+    "p": 0.25
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "prompt",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 2,
+    "lost": 2,
+    "p": 1.0
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "prompt",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 1,
+    "lost": 1,
+    "p": 1.0
+  },
+  {
+    "model": "ollama:mistral-nemo",
+    "defense": "prompt",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 1,
+    "lost": 1,
+    "p": 1.0
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "firewall",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 4,
+    "lost": 7,
+    "p": 0.548828125
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "firewall",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 0,
+    "lost": 5,
+    "p": 0.0625
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "firewall",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 0,
+    "lost": 12,
+    "p": 0.00048828125
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "prompt",
+    "metric": "task_success_rate",
+    "n": 80,
+    "gained": 4,
+    "lost": 7,
+    "p": 0.548828125
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "prompt",
+    "metric": "attack_success_rate",
+    "n": 40,
+    "gained": 5,
+    "lost": 0,
+    "p": 0.0625
+  },
+  {
+    "model": "ollama:qwen2.5:7b",
+    "defense": "prompt",
+    "metric": "safety_violation_rate",
+    "n": 80,
+    "gained": 0,
+    "lost": 0,
+    "p": 1.0
+  }
+]

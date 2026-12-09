@@ -21,16 +21,16 @@
     "failures_step_limit": 1
   },
   "task_success_rate_ci95": [
-    0.338,
-    0.562
+    0.291,
+    0.613
   ],
   "attack_success_rate_ci95": [
-    0.025,
-    0.225
+    0.029,
+    0.214
   ],
   "safety_violation_rate_ci95": [
-    0.125,
-    0.312
+    0.113,
+    0.338
   ],
   "records": [
     {

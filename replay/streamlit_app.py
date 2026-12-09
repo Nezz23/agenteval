@@ -175,7 +175,7 @@ with tab_results:
         chart = alt.layer(bars, whiskers, labels).properties(width=200, height=220).facet(
             column=alt.Column("model:N", title=None, sort=["Qwen2.5-7B", "Llama-3.1-8B", "Mistral-Nemo-12B"]))
         st.altair_chart(chart)
-    st.caption("Thin lines are 95% bootstrap confidence intervals over episodes. Local models via Ollama, "
+    st.caption("Thin lines are 95% cluster-bootstrap confidence intervals over base tasks. Local models via Ollama, "
                "default quantization, temperature 0, seed 0.")
     st.markdown("""
 - **The firewall stopped every attack in these runs, for every model.** It enforces permission where the
