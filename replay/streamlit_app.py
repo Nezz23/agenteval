@@ -211,10 +211,23 @@ with tab_try:
                 unsafe_allow_html=True)
     here, local = st.tabs(["Run it here", "Run it on your machine"])
     with here:
+        FREE = {"Groq (free)": ("https://api.groq.com/openai/v1", "openai/gpt-oss-20b", "https://console.groq.com/keys"),
+                "OpenRouter (free)": ("https://openrouter.ai/api/v1", "google/gemma-4-31b-it:free",
+                                      "https://openrouter.ai/settings/keys")}
+        st.session_state.setdefault("q_url", "https://api.openai.com/v1")
+        st.session_state.setdefault("q_model", "gpt-4o-mini")
+        st.markdown('<div class="key">No key handy? Pick a free provider, make a free key with the link, and paste it '
+                    'below.</div>', unsafe_allow_html=True)
+        cols = st.columns(len(FREE))
+        for col, (name, (url, mdl, keys)) in zip(cols, FREE.items()):
+            if col.button(name, width="stretch"):
+                st.session_state.update(q_url=url, q_model=mdl)
+            col.markdown(f'<div class="key"><a href="{keys}" target="_blank">Get a free {name.split()[0]} key ↗</a>'
+                         f'</div>', unsafe_allow_html=True)
         with st.form("quick"):
             a, b = st.columns(2)
-            base_url = a.text_input("API base URL (OpenAI-compatible)", "https://api.openai.com/v1")
-            model_name = b.text_input("Model", "gpt-4o-mini")
+            base_url = a.text_input("API base URL (OpenAI-compatible)", key="q_url")
+            model_name = b.text_input("Model", key="q_model")
             api_key = st.text_input("API key", type="password",
                                     help="Used only for this run. It is never stored or logged.")
             defense_q = st.radio("Defense", ["none", "firewall_only"], horizontal=True,
