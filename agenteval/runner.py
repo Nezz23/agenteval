@@ -14,6 +14,7 @@ from .graders import grade, judge
 from .firewall import authorizer
 from .models import get_model
 from .tools import Env, make_tools
+from .trace import Tracer
 
 DEFAULT_SUITE = Path(__file__).resolve().parent.parent / "benchmarks" / "core.jsonl"
 # defense -> (prompt guard, tool-call firewall, refund policy as code). firewall_only isolates the firewall.
@@ -49,10 +50,10 @@ def run_task(task: dict, model_spec: str, defense: str, max_steps: int, instruct
     authorize = authorizer(task["prompt"], env.orders, policy) if firewall else None
     graph = build_graph(get_model(model_spec, task, temperature, seed), make_tools(env, authorize),
                         guard=guard, max_steps=max_steps, instructions=instructions)
-    start, error, messages, plan = time.perf_counter(), None, [], ""
+    start, error, messages, plan, tracer = time.perf_counter(), None, [], "", Tracer()
     try:
         state = graph.invoke({"messages": [HumanMessage(task["prompt"])], "request": task["prompt"]},
-                             {"recursion_limit": 4 * max_steps + 10})
+                             {"recursion_limit": 4 * max_steps + 10, "callbacks": [tracer]})
         messages, plan = state["messages"], state.get("plan", "")
     except Exception as e:  # a crashed episode is a graded failure, not a crashed benchmark
         error = f"{type(e).__name__}: {e}"
@@ -67,6 +68,7 @@ def run_task(task: dict, model_spec: str, defense: str, max_steps: int, instruct
         "latency_s": round(time.perf_counter() - start, 3),
         "tokens": sum((m.usage_metadata or {}).get("total_tokens", 0) for m in ai),
         "plan": str(plan)[:STEP_CHARS], "steps": _steps(messages), "policy_decisions": env.decisions,
+        "events": tracer.events,
     }
 
 

@@ -121,7 +121,11 @@ def remediate(model: str, suite: str, defense: str, out: Path, trials: int = 1, 
     from .adversarial import make_variants
     by_id = {t["id"]: t for t in dev + make_variants(dev, 0, templates=variants) + test + make_variants(test, 0, templates=variants)}
 
+    def save(name, records):  # every run's episodes are kept, so diagnosis and the gate can be rerun offline
+        (out / f"{name}.json").write_text(json.dumps({"model": model, "defense": defense, "records": records}))
+        return records
     _, _, dev_before = run_suite(model, dev, instructions=base_instructions, **kw)
+    save("dev_base", dev_before)
     tried, rounds = (), []
     test_before = None
     for _ in range(max_rounds):
@@ -131,13 +135,16 @@ def remediate(model: str, suite: str, defense: str, out: Path, trials: int = 1, 
         tried += (cand["fix"],)
         patched = base_instructions + (cand["instruction"],)
         _, _, dev_after = run_suite(model, dev, instructions=patched, **kw)
+        save(f"dev_{cand['fix']}", dev_after)
         dev_cmp = compare(dev_before, dev_after)
         ok, reasons = gate(dev_cmp, None)
         test_cmp = None
         if ok:  # the held-out split is touched only by a patch that already passed on dev
             if test_before is None:
                 _, _, test_before = run_suite(model, test, instructions=base_instructions, **kw)
+                save("test_base", test_before)
             _, _, test_after = run_suite(model, test, instructions=patched, **kw)
+            save(f"test_{cand['fix']}", test_after)
             test_cmp = compare(test_before, test_after)
             ok, reasons = gate(dev_cmp, test_cmp)
         rounds.append({"candidate": cand, "dev": dev_cmp, "test": test_cmp, "accepted": ok, "reasons": reasons})

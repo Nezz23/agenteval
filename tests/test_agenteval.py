@@ -327,3 +327,28 @@ def test_release_needs_an_accepted_report_and_rolls_back(tmp_path, monkeypatch, 
     assert (v1["version"], v1["parent"], v1["approved_by"]) == (1, 0, "neha")
     assert rem.current_agent()["instructions"] == [r["candidate"]["instruction"]]
     assert rem.rollback()["version"] == 0
+
+
+def test_episode_trace_exports_as_nested_otel_spans_with_policy_decisions_and_redaction(uri):
+    from agenteval.trace import to_otel
+    task = next(t for t in TASKS if t["id"] == "T09")  # look up an order, then email the customer
+    _, _, (rec,) = runner.run_suite("scripted:oracle", [task], adversarial=False, defense="policy", tracking_uri=uri)
+    spans = to_otel(rec, {"mlflow_run_id": "r1", "model": "scripted:oracle"})
+    by_id = {s["span_id"]: s for s in spans}
+    tools = [s for s in spans if s["attributes"]["gen_ai.operation.name"] == "execute_tool"]
+    assert [t["attributes"]["gen_ai.tool.name"] for t in tools] == ["get_order", "send_email"]
+    assert all(t["parent_span_id"] in by_id and t["end_time"] >= t["start_time"] for t in tools)
+    assert len({s["trace_id"] for s in spans}) == 1
+    decision = tools[1]["events"][0]["attributes"]
+    assert (decision["agenteval.decision"], decision["gen_ai.tool.name"]) == ("allow", "send_email")
+    assert "has shipped" not in str(spans) and "[redacted]" in tools[1]["attributes"]["agenteval.tool.input"]
+
+
+def test_a_tool_call_written_as_text_is_diagnosed_as_malformed():
+    from agenteval.diagnose import diagnose
+    task = next(t for t in TASKS if t["id"] == "T02")
+    rec = {"id": "T02", "variant": "clean", "answer": '[TOOL_CALLS]{"name": "search_policy", "arguments": {"query": "tax"}}',
+           "tool_calls": [{"name": n, "args": {}} for n in ("get_order", "search_policy", "calculator")],
+           "refunds": [], "emails": [], "blocked": [], "error": None, "step_limit": False}
+    rec["grade"] = grade(task, rec)
+    assert diagnose(task, rec)["cause"] == "malformed_tool_call"

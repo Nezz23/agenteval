@@ -3,11 +3,17 @@ on: [push, pull_request]
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        # oldest and newest supported. 3.15 is excluded: orjson, needed by langgraph-sdk, has no Linux wheel for it yet (checked 2026-12-08)
+        python-version: ["3.12", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
-      - run: pip install -r requirements.txt
-      - run: python -m pytest -q
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -r requirements.txt -r replay/requirements.txt
+      - run: python -m pytest -q -rs
       - run: python -m agenteval.cli --model scripted:naive --defense firewall
+      - run: python scripts/regrade.py results  # recorded v1 episodes still regrade identically
+      - run: python -m agenteval.remediate --model scripted:lazy --out /tmp/remediation  # end-to-end remediation smoke test

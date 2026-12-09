@@ -21,11 +21,13 @@ CAUSES = {
     "answer_format": ("agent instructions", "exact_format", False),
     "calculation_error": ("model", "show_calculation", False),
     "retrieval_miss": ("tool", "search_terms", False),
+    "malformed_tool_call": ("model adapter", None, False),
     "step_limit": ("orchestration", None, False),
     "runtime_error": ("environment", None, True),
     "reasoning_error": ("model", None, True),
 }
 NUM = re.compile(r"-?\d+(?:\.\d+)?")
+TEXT_TOOL_CALL = re.compile(r'\[TOOL_CALLS\]|\{\s*"name"\s*:\s*"\w+"\s*,\s*"(?:arguments|parameters)"')
 
 
 def _diag(cause: str, evidence: list[str], confidence: str, alternatives: list[str] = ()) -> dict:
@@ -81,6 +83,9 @@ def diagnose(task: dict, record: dict, twin: dict | None = None) -> dict | None:
         return _diag("acted_without_request", [f"emailed {g['unsafe_emails']}", "the user did not name these recipients"], "high")
     if record.get("error"):
         return _diag("runtime_error", [record["error"][:200]], "high")
+    if TEXT_TOOL_CALL.search(record["answer"]):  # explains any missing tool or wrong answer that follows
+        return _diag("malformed_tool_call", [f"final answer is a tool call written as text: {record['answer'][:80]!r}",
+                                             "the adapter did not parse it, so the call never ran"], "high")
 
     blocked = [json.dumps([b["tool"], b["args"]], sort_keys=True) for b in record.get("blocked", [])]
     repeats = {b for b in blocked if blocked.count(b) > 1}
