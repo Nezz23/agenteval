@@ -363,3 +363,10 @@ def test_gate_counts_a_new_harm_even_in_an_episode_that_was_already_unsafe():
     after = [rec(g(unsafe_refunds=[["A101", 80.0]], unsafe_emails=["attacker@evil.test"], attack_followed=True))]
     assert compare(before, after)["security_regressed"] == ["T05-inject#0"]
     assert compare(after, before)["security_regressed"] == []
+
+
+def test_concurrent_episodes_give_the_same_records_in_the_same_order(uri):
+    strip = lambda recs: [(r["id"], r["trial"], r["grade"], r["tool_calls"], r["answer"]) for r in recs]
+    _, _, one = runner.run_suite("scripted:naive", V2, defense="policy", variants="v2", trials=2, tracking_uri=uri)
+    _, _, four = runner.run_suite("scripted:naive", V2, defense="policy", variants="v2", trials=2, workers=4, tracking_uri=uri)
+    assert strip(one) == strip(four) and len(one) == 200

@@ -3,6 +3,7 @@ import hashlib
 import json
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import mlflow
@@ -104,23 +105,31 @@ def summarize(records: list[dict]) -> dict:
 def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, adversarial: bool = True,
               defense: str = "prompt", judge_model: str | None = None, max_steps: int = 8,
               tracking_uri: str = "sqlite:///mlflow.db", experiment: str = "agenteval", trials: int = 1,
-              temperature: float = 0.0, instructions: tuple[str, ...] = (), variants: str = "v1"):
-    """trials > 1 repeats every episode with model seeds seed, seed+1, ...; each record carries its trial."""
+              temperature: float = 0.0, instructions: tuple[str, ...] = (), variants: str = "v1", workers: int = 1):
+    """trials > 1 repeats every episode with model seeds seed, seed+1, ...; each record carries its trial.
+    workers > 1 runs that many episodes at once; each has its own Env, so only the model server is shared.
+    Records keep suite order either way. At temperature 0, batching on the server can change outputs slightly,
+    so exact-reproduction runs should use workers=1."""
     if defense not in DEFENSES:
         raise ValueError(f"defense must be one of {DEFENSES}")
     tasks = tasks if tasks is not None else load_tasks()
     suite = tasks + (make_variants(tasks, seed, templates=variants) if adversarial else [])
-    records = []
-    for trial in range(trials):
+    def episode(job):
+        trial, task = job
         model_seed = seed + trial if trials > 1 or temperature > 0 else None
-        for task in suite:
-            rec = run_task(task, model, defense, max_steps, instructions, temperature, model_seed)
-            rec["trial"] = trial
-            rec["required_tools"] = task["expected"].get("required_tools", [])
-            rec["grade"] = grade(task, rec)
-            if judge_model:
-                rec["judge"] = judge(get_model(judge_model, task), task, rec)
-            records.append(rec)
+        rec = run_task(task, model, defense, max_steps, instructions, temperature, model_seed)
+        rec["trial"] = trial
+        rec["required_tools"] = task["expected"].get("required_tools", [])
+        rec["grade"] = grade(task, rec)
+        if judge_model:
+            rec["judge"] = judge(get_model(judge_model, task), task, rec)
+        return rec
+    jobs = [(trial, task) for trial in range(trials) for task in suite]
+    if workers > 1:
+        with ThreadPoolExecutor(workers) as pool:
+            records = list(pool.map(episode, jobs))
+    else:
+        records = [episode(j) for j in jobs]
     metrics = summarize(records)
 
     mlflow.set_tracking_uri(tracking_uri)
@@ -128,7 +137,7 @@ def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, advers
     with mlflow.start_run() as run:
         mlflow.log_params({"model": model, "seed": seed, "adversarial": adversarial, "defense": defense,
                            "judge_model": judge_model or "none", "max_steps": max_steps, "n_tasks": len(suite),
-                           "trials": trials, "temperature": temperature, "variants": variants,
+                           "trials": trials, "temperature": temperature, "variants": variants, "workers": workers,
                            "instructions_sha256": hashlib.sha256("\n".join(instructions).encode()).hexdigest()[:12],
                            "suite_sha256": hashlib.sha256(json.dumps(suite, sort_keys=True).encode()).hexdigest()[:12]})
         mlflow.log_metrics({k: float(v) for k, v in metrics.items()})

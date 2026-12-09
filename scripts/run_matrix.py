@@ -18,6 +18,7 @@ DEFENSES = os.environ.get("DEFENSES", ",".join(DEFENSES)).split(",")
 TRIALS = int(os.environ.get("TRIALS", "1"))
 TEMPERATURE = float(os.environ.get("TEMPERATURE", "0"))
 VARIANTS = os.environ.get("VARIANTS", "v1")
+WORKERS = int(os.environ.get("WORKERS", "1"))  # episodes in flight; match the server's OLLAMA_NUM_PARALLEL
 SUITE = os.environ.get("SUITE", "benchmarks/core.jsonl")
 MODELS = sys.argv[1:] or ["ollama:qwen2.5:7b", "ollama:llama3.1:8b", "ollama:mistral-nemo"]
 OUT = Path(os.environ.get("OUT", "results/latest"))
@@ -35,7 +36,7 @@ def ollama_digest(model: str) -> str | None:
     if not model.startswith("ollama:"):
         return None
     try:
-        tags = json.load(urllib.request.urlopen("http://localhost:11434/api/tags", timeout=5))["models"]
+        tags = json.load(urllib.request.urlopen(os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434") + "/api/tags", timeout=5))["models"]
     except OSError:
         return None
     name = model.split(":", 1)[1]
@@ -48,9 +49,11 @@ tasks = load_tasks(SUITE)
 for model in MODELS:
     for defense in DEFENSES:
         run_id, metrics, records = run_suite(model, tasks, seed=0, defense=defense, trials=TRIALS,
-                                             temperature=TEMPERATURE, variants=VARIANTS)
+                                             temperature=TEMPERATURE, variants=VARIANTS, workers=WORKERS)
         config = {"model": model, "defense": defense, "model_digest": ollama_digest(model), "suite": SUITE,
-                  "variants": VARIANTS, "trials": TRIALS, "temperature": TEMPERATURE, "mlflow_run_id": run_id}
+                  "variants": VARIANTS, "trials": TRIALS, "temperature": TEMPERATURE, "mlflow_run_id": run_id,
+                  "concurrency": {"workers": WORKERS, "ollama_num_parallel": os.environ.get("OLLAMA_NUM_PARALLEL"),
+                                  "ollama_base_url": os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434")}}
         cis = {f"{k}_ci95": cluster_ci([(base_task(r["id"]), out(r)) for r in records if keep(r)])
                for k, (keep, out) in RATES.items()}
         tag = f"{model.replace(':', '_').replace('/', '_')}_{defense}"

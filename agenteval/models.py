@@ -33,7 +33,7 @@ def get_model(spec: str, task: dict | None = None, temperature: float = 0.0, see
                           api_key=os.environ["OPENROUTER_API_KEY"], temperature=temperature, seed=seed)
     if kind == "ollama":  # local, free; Ollama serves an OpenAI-compatible API
         from langchain_openai import ChatOpenAI
-        return ChatOpenAI(model=name, base_url="http://localhost:11434/v1", api_key="ollama",
+        return ChatOpenAI(model=name, base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434") + "/v1", api_key="ollama",
                           temperature=temperature, seed=seed)
     if kind == "scripted":
         return ScriptedModel(policy=name, task=task or {})
