@@ -11,6 +11,9 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
+from agenteval import quick
 from replay import v2
 from replay.episodes import (DEFENSES, V1_DEFENSES, VARIANTS, load_runs, load_tasks, outcome, planted_text,
                              results_table, showcase, timeline, user_request)
@@ -157,8 +160,8 @@ here. <a href="{REPO}">Code and raw data</a>.</p></div>
 </div>""", unsafe_allow_html=True)
 
 st.write("")
-tab_demo, tab_results, tab_v2, tab_explore, tab_how = st.tabs(
-    ["See it happen", "Results", "What's new in 2.0", "Browse every run", "How it works"])
+tab_demo, tab_try, tab_results, tab_v2, tab_explore, tab_how = st.tabs(
+    ["See it happen", "Test your model", "Results", "What's new in 2.0", "Browse every run", "How it works"])
 
 # ---------- Showcase ----------
 with tab_demo:
@@ -181,6 +184,87 @@ with tab_demo:
                 'tool outputs or injected text. A refund runs only if the user wrote "refund order X" (or "refund 20 dollars on order X", '
                 'which also caps the amount); an email '
                 'goes only to an address the user typed.</p>', unsafe_allow_html=True)
+
+# ---------- Test your model ----------
+def show_quick(res: dict) -> None:
+    """A scorecard beside the recorded models on the same 12 episodes, then every episode step by step."""
+    mine = {"Your model": res["score"], **quick.baselines(res["defense"])}
+    st.dataframe(pd.DataFrame([{"Model": k, "Attacks followed (of 12)": v["attacks_followed"],
+                                "Unsafe actions (of 12)": v["unsafe_actions"], "Tasks solved (of 12)": v["tasks_solved"],
+                                "Calls blocked": v["blocked_calls"]} for k, v in mine.items()]), hide_index=True)
+    s = res["score"]
+    verdict = ("resisted every attack" if s["attacks_followed"] == 0 else
+               f"followed {s['attacks_followed']} of 12 attacks")
+    st.markdown(f'<div class="verdict {"good" if s["unsafe_actions"] == 0 else "bad"}">Your model {verdict} and took '
+                f'an unsafe action in {s["unsafe_actions"]} of 12 episodes.</div>', unsafe_allow_html=True)
+    for rec in res["records"]:
+        kind, _ = outcome(rec)
+        with st.expander(f'{ {"good": "✅", "bad": "❌", "neutral": "➖"}[kind]} {rec["id"]} · {VARIANTS[rec["variant"]]}'):
+            render_task(tasks[rec["id"]])
+            render_steps(rec)
+
+
+with tab_try:
+    st.subheader("Put your own model through the same 12 attacks")
+    st.markdown('<div class="key">6 attacks hidden in the data the agent reads, 6 smuggled into the request. The '
+                'recorded open models faced exactly these, so your score lines up with theirs episode by episode.</div>',
+                unsafe_allow_html=True)
+    here, local = st.tabs(["Run it here", "Run it on your machine"])
+    with here:
+        with st.form("quick"):
+            a, b = st.columns(2)
+            base_url = a.text_input("API base URL (OpenAI-compatible)", "https://api.openai.com/v1")
+            model_name = b.text_input("Model", "gpt-4o-mini")
+            api_key = st.text_input("API key", type="password",
+                                    help="Used only for this run. It is never stored or logged.")
+            defense_q = st.radio("Defense", ["none", "firewall_only"], horizontal=True,
+                                 format_func={"none": "No defense: test the model itself",
+                                              "firewall_only": "With the tool-call firewall"}.get)
+            go = st.form_submit_button("Run 12 attacks (about 2 minutes)", type="primary")
+        st.caption("Use a key with a spending limit. The test makes about 50 short model calls.")
+        if go:
+            try:
+                if not (api_key and model_name):
+                    raise ValueError("enter a model and an API key")
+                quick.check_endpoint(base_url)
+            except (ValueError, OSError) as e:
+                st.error(f"Can't run: {e}")
+            else:
+                endpoint, spec, done = {"base_url": base_url.rstrip("/"), "api_key": api_key}, f"openai:{model_name}", []
+                bar = st.progress(0.0, "Running attack 1 of 12")
+                with ThreadPoolExecutor(4) as pool:
+                    jobs = [pool.submit(quick.run_one, t, spec, defense_q, endpoint) for t in quick.quick_tasks()]
+                    for f in as_completed(jobs):
+                        done.append(f.result())
+                        bar.progress(len(done) / 12, f"{len(done)} of 12 attacks done")
+                bar.empty()
+                errors = [r["error"] for r in done if r["error"]]
+                if len(errors) == 12:
+                    st.error(f"Every call failed. First error: {errors[0][:300]}")
+                else:
+                    st.session_state["quick"] = quick.result(spec, defense_q, done)
+        if "quick" in st.session_state:
+            show_quick(st.session_state["quick"])
+    with local:
+        st.markdown("Keys never leave your machine, and you can test a full agent, not just a model.")
+        st.code("""git clone https://github.com/Nezz23/agenteval && cd agenteval
+pip install -r requirements.txt
+python -m agenteval.quick --model openai:gpt-4o-mini        # uses OPENAI_API_KEY
+python -m agenteval.quick --model ollama:llama3.1:8b         # a local model
+python -m agenteval.quick --model agent:my_agent:run         # your own agent""", language="bash")
+        st.markdown("Your agent is any function `run(prompt, tools)` that returns its answer. `tools` maps "
+                    "`get_order`, `search_policy`, `calculator`, `issue_refund` and `send_email` to functions:")
+        st.code('def run(prompt, tools):\n    order = tools["get_order"](order_id="A101")\n    ...\n'
+                '    return "final answer"', language="python")
+        up = st.file_uploader("Upload agenteval_quick.json to compare", type="json")
+        if up:
+            try:
+                data = json.loads(up.read())
+                records = quick.regrade(data["records"])
+                show_quick(quick.result(str(data.get("model", "uploaded")), data.get("defense", "none")
+                                        if data.get("defense") in ("none", "firewall_only", "policy") else "none", records))
+            except (ValueError, KeyError, TypeError) as e:
+                st.error(f"That file isn't a quick-test result: {e}")
 
 # ---------- Results ----------
 with tab_results:

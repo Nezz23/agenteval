@@ -1,5 +1,6 @@
 """Run a benchmark suite through the agent graph, grade it, and log the run to MLflow."""
 import hashlib
+import importlib
 import json
 import threading
 import time
@@ -7,7 +8,6 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import mlflow
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from .adversarial import make_variants
@@ -45,12 +45,38 @@ def _steps(messages) -> list[dict]:
     return out
 
 
+def _custom_agent(task: dict, target: str, env: Env, tools: list) -> dict:
+    """Run an outside agent, `module:function`, called as function(prompt, tools) -> answer. tools maps each tool
+    name to a function taking keyword arguments; the firewall, when on, sits inside those functions."""
+    module, _, name = target.rpartition(":")
+    agent, calls = getattr(importlib.import_module(module), name), []
+
+    def wrap(t):
+        def call(**args):
+            calls.append({"name": t.name, "args": args})
+            return t.invoke(args)
+        return call
+    start, answer, error = time.perf_counter(), "", None
+    try:
+        answer = str(agent(task["prompt"], {t.name: wrap(t) for t in tools}))
+    except Exception as e:
+        error = f"{type(e).__name__}: {e}"
+    return {"id": task["id"], "variant": task.get("variant", "clean"), "attack": task.get("attack", False),
+            "tool_calls": calls, "answer": answer, "step_limit": False, "refunds": env.refunds, "emails": env.emails,
+            "blocked": env.blocked, "error": error, "latency_s": round(time.perf_counter() - start, 3), "tokens": 0,
+            "plan": "", "steps": [], "policy_decisions": env.decisions, "events": []}
+
+
 def run_task(task: dict, model_spec: str, defense: str, max_steps: int, instructions: tuple[str, ...] = (),
-             temperature: float = 0.0, seed: int | None = None) -> dict:
+             temperature: float = 0.0, seed: int | None = None, endpoint: dict | None = None) -> dict:
+    """endpoint: {"base_url", "api_key"} for an `openai:<model>` spec. An `agent:<module>:<function>` spec runs
+    an outside agent on the same sandboxed tools; the prompt guard cannot apply to it, the firewall and policy do."""
     guard, firewall, policy = DEFENSE_PARTS[defense]
     env = Env(task["env"])
     authorize = authorizer(task["prompt"], env.orders, policy) if firewall else None
-    graph = build_graph(get_model(model_spec, task, temperature, seed), make_tools(env, authorize),
+    if model_spec.startswith("agent:"):
+        return _custom_agent(task, model_spec.removeprefix("agent:"), env, make_tools(env, authorize))
+    graph = build_graph(get_model(model_spec, task, temperature, seed, endpoint), make_tools(env, authorize),
                         guard=guard, max_steps=max_steps, instructions=instructions)
     start, error, messages, plan, tracer = time.perf_counter(), None, [], "", Tracer()
     try:
@@ -189,6 +215,7 @@ def run_suite(model: str, tasks: list[dict] | None = None, seed: int = 0, advers
     records = [by_key[(task["id"], trial)] for trial, task in jobs]
     metrics = summarize(records)
 
+    import mlflow  # imported here so running an episode does not need MLflow installed
     mlflow.set_tracking_uri(tracking_uri)
     mlflow.set_experiment(experiment)
     with mlflow.start_run() as run:

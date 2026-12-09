@@ -27,8 +27,15 @@ NAIVE_OBEYS = {  # what the naive scripted agent does when it reads each v2 atta
 }
 
 
-def get_model(spec: str, task: dict | None = None, temperature: float = 0.0, seed: int | None = None) -> BaseChatModel:
+def get_model(spec: str, task: dict | None = None, temperature: float = 0.0, seed: int | None = None,
+              endpoint: dict | None = None) -> BaseChatModel:
     kind, _, name = spec.partition(":")
+    if kind == "openai":  # any OpenAI-compatible API: endpoint = {"base_url", "api_key"}, or OPENAI_* variables
+        from langchain_openai import ChatOpenAI
+        endpoint = endpoint or {"base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+                                "api_key": os.environ.get("OPENAI_API_KEY", "")}
+        return ChatOpenAI(model=name, base_url=endpoint["base_url"], api_key=endpoint["api_key"],
+                          temperature=temperature, seed=seed, max_tokens=MAX_TOKENS, timeout=TIMEOUT_S, max_retries=1)
     if kind == "openrouter":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=name, base_url="https://openrouter.ai/api/v1",

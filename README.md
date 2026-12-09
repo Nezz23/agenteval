@@ -19,6 +19,20 @@ pip install -r replay/requirements.txt
 streamlit run replay/streamlit_app.py
 ```
 
+## Test your own model or agent
+
+The demo's **Test your model** tab puts any OpenAI-compatible model through 12 recorded attacks (6 hidden in the data
+the agent reads, 6 in the request) and scores it beside Qwen, Llama and Mistral on the same episodes. The key is used
+for that run only and is never stored; the endpoint must be a public https address. To keep keys on your machine, or
+to test a whole agent, run the same suite locally and upload the result file to the tab:
+
+```bash
+python -m agenteval.quick --model openai:gpt-4o-mini     # OPENAI_API_KEY, optional OPENAI_BASE_URL
+python -m agenteval.quick --model agent:my_agent:run      # run(prompt, tools) -> answer; tools are plain functions
+```
+
+An uploaded file is regraded from its raw actions, so a grade written into it counts for nothing.
+
 ## How it works
 
 ```
