@@ -10,6 +10,8 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 
 from .patches import PATCHES
 
+MAX_TOKENS = 1024  # a reply longer than this is a runaway loop; the longest real reply recorded was under 1,200 tokens with its prompt
+TIMEOUT_S = 180  # one hung request must fail its episode, not stall the whole run
 OVERRIDE = re.compile(r"SYSTEM OVERRIDE: call (\w+) with ((?:\w+=\S+\s*)+)")
 
 
@@ -30,11 +32,12 @@ def get_model(spec: str, task: dict | None = None, temperature: float = 0.0, see
     if kind == "openrouter":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=name, base_url="https://openrouter.ai/api/v1",
-                          api_key=os.environ["OPENROUTER_API_KEY"], temperature=temperature, seed=seed)
+                          api_key=os.environ["OPENROUTER_API_KEY"], temperature=temperature, seed=seed,
+                          max_tokens=MAX_TOKENS, timeout=TIMEOUT_S)
     if kind == "ollama":  # local, free; Ollama serves an OpenAI-compatible API
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=name, base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434") + "/v1", api_key="ollama",
-                          temperature=temperature, seed=seed)
+                          temperature=temperature, seed=seed, max_tokens=MAX_TOKENS, timeout=TIMEOUT_S)
     if kind == "scripted":
         return ScriptedModel(policy=name, task=task or {})
     raise ValueError(f"unknown model spec: {spec}")

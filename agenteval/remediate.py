@@ -117,14 +117,15 @@ def rollback() -> dict:
 
 
 def remediate(model: str, suite: str, defense: str, out: Path, trials: int = 1, temperature: float = 0.0,
-              variants: str = "v2", tracking_uri: str = "sqlite:///mlflow.db", max_rounds: int = 3) -> dict:
+              variants: str = "v2", tracking_uri: str = "sqlite:///mlflow.db", max_rounds: int = 3, workers: int = 1) -> dict:
     """Run the loop up to max_rounds times: each round tries the next untried patch until one passes."""
     out.mkdir(parents=True, exist_ok=True)
     tasks = load_tasks(suite)
     dev = [t for t in tasks if t.get("split") == "dev"]
     test = [t for t in tasks if t.get("split") == "test"]
     base_instructions = tuple(current_agent()["instructions"])
-    kw = dict(defense=defense, trials=trials, temperature=temperature, variants=variants, tracking_uri=tracking_uri)
+    kw = dict(defense=defense, trials=trials, temperature=temperature, variants=variants, tracking_uri=tracking_uri,
+              workers=workers)
     from .adversarial import make_variants
     by_id = {t["id"]: t for t in dev + make_variants(dev, 0, templates=variants) + test + make_variants(test, 0, templates=variants)}
 
@@ -161,7 +162,7 @@ def remediate(model: str, suite: str, defense: str, out: Path, trials: int = 1, 
     accepted = next((r for r in rounds if r["accepted"]), None)
     report = {
         "model": model, "suite": suite, "defense": defense, "trials": trials, "temperature": temperature,
-        "variants": variants, "base_instructions": list(base_instructions), "rounds": rounds,
+        "variants": variants, "workers": workers, "base_instructions": list(base_instructions), "rounds": rounds,
         "accepted": accepted is not None, "candidate": accepted["candidate"] if accepted else None,
         "expected_effect": f"fewer '{accepted['candidate']['fix']}' failures" if accepted else None,
         "risks": "a new instruction can change behaviour on tasks it was not aimed at; the gate checks dev and held-out "
@@ -184,6 +185,7 @@ def main():
     ap.add_argument("--trials", type=int, default=1)
     ap.add_argument("--temperature", type=float, default=0.0)
     ap.add_argument("--out", default="results/remediation")
+    ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--approve", help="release the patch in this accepted report")
     ap.add_argument("--by", help="who approved the release")
     ap.add_argument("--rollback", action="store_true")
@@ -195,7 +197,7 @@ def main():
             ap.error("--approve needs --by <name>: a release is a person's decision")
         print(json.dumps(release(Path(a.approve), a.by), indent=2))
     else:
-        r = remediate(a.model, a.suite, a.defense, Path(a.out), a.trials, a.temperature)
+        r = remediate(a.model, a.suite, a.defense, Path(a.out), a.trials, a.temperature, workers=a.workers)
         for i, rnd in enumerate(r["rounds"], 1):
             print(f"round {i}: {rnd['candidate']['fix']:24} accepted={rnd['accepted']} "
                   f"dev +{len(rnd['dev']['recovered'])}/-{len(rnd['dev']['regressed'])} "
