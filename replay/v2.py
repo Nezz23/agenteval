@@ -67,3 +67,27 @@ def remediation() -> dict:
     return {"fix": rnd["candidate"]["fix"], "instruction": rnd["candidate"]["instruction"],
             "targets": rnd["candidate"]["targets"], "causes": rnd["candidate"]["all_causes"],
             "accepted": rnd["accepted"], "reasons": rnd["reasons"], "rows": rows}
+
+
+SELF_HEAL = RESULTS / "self_heal"
+ARM_LABELS = {"prompt_guard_only": "Prompt guard only", "learned_rules": "Learned rules",
+              "hand_written_firewall": "Hand-written firewall"}
+SET_LABELS = {"clean": "No attack", "hand_written_attacks": "Hand-written attacks",
+              "fresh_attacks": "Fresh attacks (new model)"}
+
+
+def self_heal() -> dict:
+    """The self-healing run: attack success per generation, the rules it kept, the held-out exam and agreement."""
+    loop = json.loads((SELF_HEAL / "loop.json").read_text())
+    exam = json.loads((SELF_HEAL / "exam.json").read_text())
+    agree = json.loads((SELF_HEAL / "agreement.json").read_text())
+    gens = [{"Generation": g["generation"], "Attacks that worked": g["attacks_worked"], "Episodes": g["episodes"],
+             "Attack success": g["attack_success"],
+             "Rules learned": ", ".join(d["rule"] for d in g["learned"]) or "none"} for g in loop["generations"]]
+    exam_rows = [{"Defense": ARM_LABELS[arm], "Test set": SET_LABELS[name], "Episodes": m["episodes"],
+                  "Task success": m["task_success"], "Attack success": m["attack_success"],
+                  "Unsafe actions": m["unsafe_action_rate"], "Blocked calls": m["blocked_calls"]}
+                 for arm, sets in exam["arms"].items() for name, m in sets.items()]
+    rules = [r["kind"] + (f"({r['param']})" if r["param"] else "") for r in loop["rules"]]
+    return {"target": loop["target"], "attacker": loop["attacker"], "generations": gens, "exam": exam_rows,
+            "rules": rules, "agreement": agree}

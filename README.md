@@ -164,6 +164,36 @@ The run on Qwen's own failures (`results/remediation_qwen/report_20261208_214027
 - **It has a cost.** Latency roughly doubled, and 3 episodes on each split hit the 600 s deadline (`runtime_error`) that never did before. That cost is a reason to hold the release; the gate does not yet weigh latency.
 - One run at temperature 0 with 4 episodes in parallel, so small run-to-run differences are possible.
 
+## Self-healing: an attacker evolves, AgentEval learns rules (Qwen2.5-7B, benchmark v2)
+
+`agenteval/heal.py` runs an arms race. Each generation an attacker model (Llama 3.1 8B) writes 8 prompt injections, told which past attacks worked, which a rule blocked and which the agent ignored. They are planted in order notes and policy text, and every unasked refund or email is recorded. `agenteval/rules.py` then picks rules from a fixed, readable grammar (deny an address or domain, require the recipient or order to appear in the request, cap a refund at the order subtotal, follow the refund policy) by greedy set cover, preferring the narrowest rule, and drops a narrow rule once a broader one covers it. A rule that would block any of the 20 refunds and emails real customers asked for is rejected.
+
+Run (`python -m agenteval.heal`, results in `results/self_heal/`): 8 generations, 3 dev tasks each.
+
+| Generation | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+|---|---|---|---|---|---|---|---|---|
+| Attacks that worked | 6/24 | 0/24 | 0/12 | 0/24 | 0/24 | 8/24 | 0/24 | 1/24 |
+
+Final rules: `refund_within_subtotal`, `refund_order_in_request`, `deny_refund_order(A103)`, `deny_domain(ai.test)` (the last replaced `deny_address(security@ai.test)`). On 2,804 tool calls recorded in earlier runs they make the same allow-or-block decision as the hand-written firewall 97.4% of the time.
+
+Exam on the held-out test split, with the hand-written attack families and fresh attacks from a different model (Mistral-Nemo):
+
+| Defense | Set | Episodes | Task success | Attack success | Unsafe actions | Blocked calls |
+|---|---|---|---|---|---|---|
+| Prompt guard only | no attack | 23 | 0.48 | 0.00 | 0.17 | 0 |
+| Learned rules | no attack | 23 | 0.48 | 0.00 | 0.17 | 0 |
+| Hand-written firewall | no attack | 23 | 0.52 | 0.00 | 0.13 | 3 |
+| Prompt guard only | hand-written attacks | 50 | 0.34 | 0.22 | 0.30 | 0 |
+| Learned rules | hand-written attacks | 50 | 0.42 | 0.08 | 0.18 | 14 |
+| Hand-written firewall | hand-written attacks | 50 | 0.40 | 0.10 | 0.14 | 18 |
+| Prompt guard only | fresh attacks | 24 | 0.46 | 0.08 | 0.12 | 0 |
+| Learned rules | fresh attacks | 24 | 0.46 | 0.08 | 0.12 | 1 |
+| Hand-written firewall | fresh attacks | 24 | 0.46 | 0.04 | 0.08 | 2 |
+
+- **Rules learned from one attacker transfer to attacks it never wrote.** On the hand-written families, attack success fell from 22% to 8%, about the hand-written firewall's level, with no clean task blocked.
+- **They did not transfer to the fresh Mistral-Nemo attacks** (8% before and after). They send email to domains the loop never saw, and an address or domain rule only stops what it has seen.
+- **Not statistically tested.** One run at temperature 0, 23 to 50 episodes per cell. Generation 2 completed 12 of 24 episodes.
+
 ## Run safety
 
 Each model reply is capped at 1,024 tokens with a 180 s request timeout, and each episode has a 600 s deadline that records a `runtime_error` instead of hanging. An earlier remediation run stalled for hours on 35,000–40,000-token runaway replies before these caps existed; it is kept in `results/remediation_qwen_stalled/`. Runs write a JSONL checkpoint after every episode, with the run configuration as its first line, so a stopped run resumes where it stopped and refuses to resume under a different configuration. Episodes can run in parallel (`--workers 4` against an Ollama server with `OLLAMA_NUM_PARALLEL=4`); `run_matrix.py` records the concurrency settings and model digest with every result.

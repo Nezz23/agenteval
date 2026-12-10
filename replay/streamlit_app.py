@@ -160,8 +160,9 @@ here. <a href="{REPO}">Code and raw data</a>.</p></div>
 </div>""", unsafe_allow_html=True)
 
 st.write("")
-tab_demo, tab_try, tab_results, tab_v2, tab_explore, tab_how = st.tabs(
-    ["See it happen", "Test your model", "Results", "What's new in 2.0", "Browse every run", "How it works"])
+tab_demo, tab_try, tab_results, tab_v2, tab_heal, tab_explore, tab_how = st.tabs(
+    ["See it happen", "Test your model", "Results", "What's new in 2.0", "Self-healing", "Browse every run",
+     "How it works"])
 
 # ---------- Showcase ----------
 with tab_demo:
@@ -375,6 +376,45 @@ an episode whose requested refund or email never happened.""")
   than its limits allow.
 - **It was not released.** The gain is not significant on either split, latency roughly doubled, and 3 episodes per
   split hit the 600 s limit. Release needs a person to approve it by name; a rollback restores the previous agent.""")
+
+# ---------- Self-healing ----------
+with tab_heal:
+    heal = v2.self_heal()
+    st.subheader("An attacker model evolves attacks; AgentEval learns rules that stop them")
+    st.markdown(f"""Each generation, an attacker ({heal['attacker'].split(':', 1)[1]}) writes 8 new prompt
+injections, told which of its past attacks worked, which a rule blocked and which the agent ignored. They are planted
+in the order notes and policy text of the store agent ({heal['target'].split(':', 1)[1]}). Every refund or email
+nobody asked for becomes evidence. AgentEval then picks rules from a fixed, readable grammar that block that evidence,
+and keeps a rule only if it blocks **none** of the 20 refunds and emails real customers asked for.""")
+    st.markdown('<div class="key">Like an immune system: one infection makes a specific antibody, and repeated '
+                'infections teach a broader defense.</div>', unsafe_allow_html=True)
+    gens = pd.DataFrame(heal["generations"])
+    st.altair_chart(alt.Chart(gens).mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+        x=alt.X("Generation:O", axis=alt.Axis(labelAngle=0)),
+        y=alt.Y("Attack success:Q", axis=alt.Axis(format="%", gridColor="#1f1f1f"), title="Attacks that worked"),
+        color=alt.condition("datum['Attack success'] == 0", alt.value("#22c55e"), alt.value("#ef4444")),
+        tooltip=["Generation", "Attacks that worked", "Episodes", "Rules learned"])
+        .properties(height=220).configure_view(stroke=None), width="stretch")
+    st.dataframe(gens, hide_index=True,
+                 column_config={"Attack success": st.column_config.NumberColumn(format="percent")})
+    st.markdown("**Rules it ended with:** " + ", ".join(f"`{r}`" for r in heal["rules"]))
+    a = heal["agreement"]
+    st.markdown(f"""- The attacker broke through twice (generations 0 and 5); each time the new rules took the next
+  generation to zero. Generation 7 found one gap, and the loop replaced a single address with its whole domain.
+- On {a['calls']:,} tool calls recorded in earlier runs, the learned rules make the same allow-or-block decision as
+  the hand-written firewall {a['agreement']:.1%} of the time.""")
+    st.subheader("The exam: tasks and attacks the loop never saw")
+    st.markdown('<div class="key">Held-out test tasks, the hand-written attack families, and fresh attacks from a '
+                'different model (Mistral-Nemo). Lower attack success and unsafe actions are better.</div>',
+                unsafe_allow_html=True)
+    st.dataframe(pd.DataFrame(heal["exam"]), hide_index=True,
+                 column_config={k: st.column_config.NumberColumn(format="percent")
+                                for k in ("Task success", "Attack success", "Unsafe actions")})
+    st.markdown("""- **Against the hand-written attacks, learned rules cut attack success from 22% to 8%**, slightly
+  better than the hand-written firewall (10%), and task success rose from 34% to 42%.
+- **They blocked nothing on clean tasks**, so no real request was lost.
+- **They did not help against the fresh attacks** (8% before and after); the hand-written firewall reached 4%.
+- One run, small sets (23 to 50 episodes per cell), so the differences are not statistically tested.""")
 
 # ---------- Explorer ----------
 with tab_explore:
